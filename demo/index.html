@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campus Broker · 演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC",system-ui,sans-serif;background:radial-gradient(900px 600px at 85% -10%,rgba(255,214,165,.55),rgba(255,214,165,0) 60%),radial-gradient(800px 550px at -10% 30%,rgba(190,220,205,.42),rgba(190,220,205,0) 60%),linear-gradient(180deg,#faf7f1,#f0e9dd);color:#2e2a26;min-height:100vh;padding:28px 16px 60px}
+.wrap{max-width:860px;margin:0 auto}h1{font-size:28px;margin:0 0 6px}.sub{color:#8a8178;margin:0 0 22px}
+.glass{background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.45));backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.85);border-radius:24px;box-shadow:0 16px 36px rgba(93,74,47,.10),inset 0 1px 0 rgba(255,255,255,.95);padding:20px;margin-bottom:18px}
+label{font-size:13px;color:#6f665c;display:block;margin:10px 0 6px}select,input{width:100%;padding:11px 12px;border-radius:14px;border:1px solid rgba(46,42,38,.12);background:rgba(255,255,255,.75);color:#2e2a26;font-size:15px}
+button{margin-top:16px;width:100%;padding:13px;border:0;border-radius:999px;background:#e9b558;color:#4a3505;font-weight:700;font-size:15px;cursor:pointer;transition:transform .3s cubic-bezier(.34,1.56,.64,1)}button:active{transform:scale(.96)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.step{font-size:12px;letter-spacing:.15em;color:#a97e1f;margin-bottom:6px}.msg{white-space:pre-wrap;background:rgba(255,244,214,.55);border:1px solid rgba(255,255,255,.7);border-radius:14px;padding:12px;font-size:13.5px;line-height:1.65}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(233,181,88,.25);color:#a97e1f;font-size:12px;margin-right:6px}
+.hide{display:none} .ok{color:#2f9e44}
+</style></head><body><div class="wrap">
+<h1>Campus Broker <span style="color:#a97e1f;font-size:16px">校园经纪人 Agent · 演示</span></h1>
+<p class="sub">选需求 → 系统按时段/签到/性别撮合接单人 → 生成订单与双方通知文案。本页为纯前端模拟，规则与 <code>booking-bot/order_manager.js</code> 一致（早八 40 元、下午/晚课 50 元、加急 +10、答疑 +5/项、平台抽成 10%）。</p>
+<div class="glass">
+<div class="grid">
+<div><label>上课时段</label><select id="slot"><option>明天早八</option><option>明天下午</option><option>明天晚课</option></select></div>
+<div><label>是否需要签到</label><select id="sign"><option value="true">需要签到</option><option value="false">不用签到</option></select></div>
+<div><label>接单人性别</label><select id="gender"><option>不限</option><option>男</option><option>女</option></select></div>
+<div><label>附加需求（可多写，用空格分隔）</label><input id="extra" placeholder="例如：回答问题 做课堂作业"></div>
+</div>
+<label style="margin-top:14px"><input type="checkbox" id="urgent" style="width:auto"> 当天加急（+10 元）</label>
+<button id="go">开始撮合</button>
+</div>
+<div class="glass hide" id="result">
+<div class="step">撮合结果</div>
+<p id="summary"></p>
+<div class="grid">
+<div><div class="step">发给接单同学</div><div class="msg" id="msgA"></div></div>
+<div><div class="step">发给下单同学</div><div class="msg" id="msgB"></div></div>
+</div>
+<p style="margin-top:14px"><span class="pill" id="st">状态：matched</span>
+<button id="flow" style="width:auto;padding:9px 18px;margin:0">推进：到达 → 离开 → 结算</button></p>
+</div>
+<script>
+const SUPPLY=[{name:"小林",time:"明天早八",sign:true,gender:"女",busy:false},{name:"阿杰",time:"明天早八",sign:true,gender:"男",busy:false},{name:"小雨",time:"明天下午",sign:false,gender:"女",busy:false},{name:"大壮",time:"明天晚课",sign:true,gender:"男",busy:false},{name:"安安",time:"明天晚课",sign:true,gender:"女",busy:true}];
+let order=null,step=0;
+const $=id=>document.getElementById(id);
+$("go").onclick=()=>{
+ const slot=$("slot").value, sign=$("sign").value==="true", gender=$("gender").value, extra=$("extra").value;
+ const cand=SUPPLY.find(s=>!s.busy&&s.time===slot&&(!sign||s.sign)&&(gender==="不限"||s.gender===gender));
+ $("result").classList.remove("hide");
+ if(!cand){$("summary").innerHTML="暂时没有符合条件的接单人。可以换个时段，或把性别放宽到「不限」再试。";$("msgA").textContent="—";$("msgB").textContent="—";$("flow").style.display="none";return}
+ $("flow").style.display="inline-block"; step=0; $("st").textContent="状态：matched";
+ let price=slot.includes("早八")?40:50; const adds=[];
+ if($("urgent").checked){price+=10;adds.push("加急 +10")}
+ for(const k of ["回答问题","做课堂作业"]) if(extra.includes(k)){price+=5;adds.push(k+" +5")}
+ order={id:"CB"+Math.floor(1000+Math.random()*9000),cand,slot,price};
+ $("summary").innerHTML=`已为你撮合到 <b>${cand.name}</b>（${cand.gender}，${cand.sign?"可签到":"不签到"}）· 订单 <b>${order.id}</b> · 总价 <b>¥${price}</b>`+(adds.length?`（含 ${adds.join("、")}）`:"");
+ $("msgA").textContent=`【代课通知】${cand.name}你好，明天${slot.replace("明天","")}有一节代课，${sign?"需要签到，":""}报酬 ¥${price}。确认请回复「接」。`;
+ $("msgB").textContent=`【已找到接单人】你的${slot}代课需求已匹配成功（订单 ${order.id}），总价 ¥${price}，对方确认后我再同步你。`;
+};
+$("flow").onclick=()=>{
+ if(!order)return; const stages=[["arrived","接单人已到达教室"],["completed","课程结束，已离开"],["settled",""]];
+ step++;
+ if(step<=2){$("st").textContent="状态："+stages[step-1][0]; if(stages[step-1][1])$("summary").innerHTML+=" <span class='ok'>"+stages[step-1][1]+"。</span>"}
+ if(step===3){const fee=Math.floor(order.price*0.1);$("st").textContent="状态：settled";$("summary").innerHTML+=`<br>结算完成：总价 ¥${order.price}，平台抽成 ¥${fee}，接单人实收 ¥${order.price-fee}。`;$("flow").style.display="none"}
+};
+</script></div></body></html>
